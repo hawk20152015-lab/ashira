@@ -30,10 +30,13 @@ jobs:
 
       # مفتاح توقيع ثابت حتى التحديثات تنزل فوق النسخة القديمة
       - name: Signing key
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
         run: |
-          if [ -z "${{ secrets.KEYSTORE_B64 }}" ]; then echo "::error::أضف سر KEYSTORE_B64"; exit 1; fi
+          if [ -z "$KS" ]; then echo "::error::أضف سر KEYSTORE_B64"; exit 1; fi
           mkdir -p ~/.android
-          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > ~/.android/debug.keystore
+          printf '%s' "$KS" | tr -cd 'A-Za-z0-9+/=' | base64 -d > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android > /dev/null || { echo "::error::قيمة KEYSTORE_B64 غير صحيحة"; exit 1; }
 
       - run: flutter pub get
       - name: Build
