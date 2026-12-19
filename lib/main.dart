@@ -104,7 +104,7 @@ Future<bool> run(BuildContext c, Future<void> Function() f) async {
   } on PostgrestException catch (e) {
     if (c.mounted) toast(c, 'خطأ بالسيرفر: ${e.message}');
   } catch (e) {
-    if (c.mounted) toast(c, 'تعذر الاتصال، تأكد من الإنترنت');
+    if (c.mounted) toast(c, 'خطأ: $e');
   }
   return false;
 }
@@ -924,7 +924,7 @@ class _AccountsPageState extends LiveState<AccountsPage> {
     if (v['password']!.length < 6) return toast(context, 'كلمة المرور قصيرة');
     if (await run(context, () async {
       // عميل مؤقت حتى ما يطلع الأدمن من حسابه
-      final tmp = SupabaseClient(supaUrl, supaKey, authOptions: const AuthClientOptions(autoRefreshToken: false));
+      final tmp = SupabaseClient(supaUrl, supaKey, authOptions: const AuthClientOptions(autoRefreshToken: false, authFlowType: AuthFlowType.implicit));
       final r = await tmp.auth.signUp(email: '$u@$mailDomain', password: v['password']!);
       await tmp.dispose();
       if (r.user == null) throw const AuthException('تعذر إنشاء الحساب');
