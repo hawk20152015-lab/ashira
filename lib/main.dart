@@ -1,6 +1,8 @@
 // ديوان العشيرة — Flutter + Supabase
 // © عمر كريم
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 const supaUrl = String.fromEnvironment('SUPABASE_URL');
 const supaKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 const buildNo = int.fromEnvironment('BUILD_NUMBER', defaultValue: 1);
+const ghRepo = 'hawk20152015-lab/ashira';
 const mailDomain = 'ashira.app'; // اسم المستخدم يتحول داخلياً إلى user@ashira.app
 
 SupabaseClient get sb => Supabase.instance.client;
@@ -349,17 +352,23 @@ class _HomeState extends LiveState<Home> {
 
   Future<void> checkUpdate() async {
     try {
-      final r = await sb.from('app_version').select().eq('id', 1).single();
-      if (n(r['version_code']) > buildNo && '${r['url']}'.isNotEmpty && mounted) {
+      // آخر إصدار منشور على GitHub Releases
+      final res = await http.get(Uri.parse('https://api.github.com/repos/$ghRepo/releases/latest'));
+      if (res.statusCode != 200) return;
+      final r = jsonDecode(res.body) as Map<String, dynamic>;
+      final latest = int.tryParse('${r['tag_name']}'.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      final assets = (r['assets'] as List?) ?? [];
+      final apk = assets.cast<Map>().where((a) => '${a['name']}'.endsWith('.apk')).firstOrNull;
+      if (latest > buildNo && apk != null && mounted) {
         showDialog(
           context: context,
           builder: (c) => AlertDialog(
             title: const Text('تحديث جديد متوفر'),
-            content: Text('النسخة ${r['version_code']}\n${r['notes'] ?? ''}'),
+            content: Text('النسخة $latest\n${r['body'] ?? ''}'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c), child: const Text('لاحقاً')),
               FilledButton(
-                onPressed: () => launchUrl(Uri.parse('${r['url']}'), mode: LaunchMode.externalApplication),
+                onPressed: () => launchUrl(Uri.parse('${apk['browser_download_url']}'), mode: LaunchMode.externalApplication),
                 child: const Text('تنزيل التحديث'),
               ),
             ],
